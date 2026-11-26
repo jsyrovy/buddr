@@ -18,8 +18,12 @@ APP_SOURCES   := $(shell find Buddr -name '*.swift' ! -name BuddrApp.swift)
 SCRIPT_SWIFTC := xcrun swiftc -swift-version 6 -parse-as-library -module-name Buddr -target $(ARCH)-apple-macos14.0 \
 	-j $(shell sysctl -n hw.ncpu)
 
+# The commit the app is built from, with "-dirty" when the tree has changes (untracked files too: the synchronized
+# folders pick them up); the app shows it next to the version (Config/Info.plist, RuntimeEnvironment.commit).
+COMMIT        := $(shell git rev-parse --short HEAD 2>/dev/null)$(if $(shell git status --porcelain 2>/dev/null),-dirty)
+
 XCODEBUILD    := xcodebuild -project $(PROJECT) -scheme $(SCHEME) -configuration $(CONFIG) \
-	-destination 'platform=macOS,arch=$(ARCH)' -derivedDataPath $(DERIVED_DATA) -quiet
+	-destination 'platform=macOS,arch=$(ARCH)' -derivedDataPath $(DERIVED_DATA) -quiet BUDDR_COMMIT=$(COMMIT)
 
 .PHONY: build test coverage run install uninstall release publish measure screenshots previews format lint clean
 

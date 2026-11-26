@@ -258,12 +258,16 @@ private struct NamePlateSettings: View {
     }
 }
 
-/// "Check for Updates Daily", "Check Now" and what the last check found.
+/// The running version with its commit, "Check for Updates Daily", "Check Now" and what the last check found.
 private struct UpdateSettings: View {
     @Bindable var preferences: Preferences
     let updates: UpdateChecker
 
     var body: some View {
+        Text("Version \(RuntimeEnvironment.versionDescription)")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .textSelection(.enabled)
         HStack {
             Toggle("Check for Updates Daily", isOn: $preferences.checksForUpdates)
                 .toggleStyle(.checkbox)

@@ -1,7 +1,10 @@
 import AppKit
+import os
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private static let logger = Logger(subsystem: "cz.jsyrovy.buddr", category: "app")
+
     let preferences = Preferences()
     let snapshots = SnapshotStore()
     let hiding = BuddyHiding()
@@ -18,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var escape: BuddyEscape?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Self.logger.info("Buddr \(RuntimeEnvironment.versionDescription, privacy: .public)")
         let buddy = preferences.buddyAtLaunch
         preferences.shownBuddy = buddy
         let animation = BuddyAnimationDriver(animator: BuddyAnimator(buddy: buddy.buddy))

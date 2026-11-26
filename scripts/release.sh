@@ -41,6 +41,7 @@ VERSION=$(plutil -extract 0.buildSettings.MARKETING_VERSION raw -o - - <<<"$sett
 [[ $VERSION =~ ^[0-9]+\.[0-9]+$ ]] || fail "MARKETING_VERSION '$VERSION' is not major.minor"
 TAG=v$VERSION
 BUILD=$(git rev-list --count HEAD)
+COMMIT=$(git rev-parse --short HEAD)
 ZIP=$OUT/Buddr-$VERSION.zip
 
 [[ $(git rev-parse -q --verify "refs/tags/$TAG^{commit}") == "$(git rev-parse HEAD)" ]] \
@@ -54,7 +55,7 @@ grep -q "\"Developer ID Application: .* ($TEAM_ID)\"" <<<"$identities" \
 xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null \
     || fail "notarytool can't use the keychain profile '$NOTARY_PROFILE'"
 
-step "Buddr $VERSION ($BUILD) from $TAG ($(git rev-parse --short HEAD))"
+step "Buddr $VERSION ($BUILD) from $TAG ($COMMIT)"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 
@@ -64,7 +65,7 @@ step "Archiving"
 xcodebuild -project Buddr.xcodeproj -scheme Buddr -configuration Release -destination 'generic/platform=macOS' \
     -derivedDataPath "$OUT/DerivedData" -archivePath "$ARCHIVE" -quiet archive \
     CURRENT_PROJECT_VERSION="$BUILD" CODE_SIGN_IDENTITY="Developer ID Application" DEVELOPMENT_TEAM="$TEAM_ID" \
-    OTHER_CODE_SIGN_FLAGS=--timestamp
+    OTHER_CODE_SIGN_FLAGS=--timestamp BUDDR_COMMIT="$COMMIT"
 rm -rf "$OUT/DerivedData"
 ditto "$ARCHIVE/Products/Applications/Buddr.app" "$APP"
 
