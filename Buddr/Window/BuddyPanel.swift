@@ -12,11 +12,27 @@ final class BuddyPanel: FloatingPanel {
     var onDragEnd: (() -> Void)?
     /// Called after `onDragEnd` when the panel has not moved (more than `clickTolerance`) between press and release.
     var onClick: (() -> Void)?
+    /// Called when the mouse button is pressed on the buddy, before the drag starts.
+    var onMouseDown: (() -> Void)?
+    /// Called when the pointer comes over the panel; needs a tracking area owned by the panel (`trackPointer(in:)`).
+    var onPointerEntered: (() -> Void)?
+
+    /// Reports the pointer coming over `view` (`onPointerEntered`), also while another app is active.
+    func trackPointer(in view: NSView) {
+        view.addTrackingArea(
+            NSTrackingArea(
+                rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        onPointerEntered?()
+    }
 
     override func sendEvent(_ event: NSEvent) {
         // Dragging is handled here rather than with `isMovableByWindowBackground`, so it does not depend on how the
         // SwiftUI hosting view handles mouse events.
         if event.type == .leftMouseDown {
+            onMouseDown?()
             let origin = frame.origin
             performDrag(with: event)
             notifyWhenMouseIsUp(dragStart: origin)

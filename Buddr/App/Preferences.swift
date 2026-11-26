@@ -5,8 +5,8 @@ import Observation
 @MainActor
 @Observable
 final class Preferences {
-    // Keys, choices and defaults of the settings that change the cost (all but the name plate and the update check)
-    // are mirrored in `Settings.read()` of scripts/measure.swift.
+    // Keys, choices and defaults of the settings that change the cost (all but the name plate, the hover mode and the
+    // update check) are mirrored in `Settings.read()` of scripts/measure.swift.
     private static let buddyChoiceKey = "buddy"
     private static let buddyTurnMinutesKey = "buddyTurnMinutes"
     private static let shownBuddyKey = "shownBuddy"
@@ -16,6 +16,7 @@ final class Preferences {
     private static let animationSecondsKey = "animationDurationSeconds"
     private static let hideModeKey = "hideMode"
     private static let hideMinutesKey = "hideAfterMinutes"
+    private static let hoverModeKey = "hoverMode"
     private static let showsNamePlateKey = "showsNamePlate"
     private static let namePlateFieldsKey = "namePlateFields"
     private static let checksForUpdatesKey = "checksForUpdates"
@@ -126,6 +127,14 @@ final class Preferences {
         }
     }
 
+    /// What the buddy does while the pointer is over it. Stays by default.
+    var hoverMode: HoverMode {
+        didSet {
+            defaults.set(hoverMode.rawValue, forKey: Self.hoverModeKey)
+            onChange?()
+        }
+    }
+
     /// Whether a plate under the buddy names the agent it reports. On by default.
     var showsNamePlate: Bool {
         didSet {
@@ -195,6 +204,7 @@ final class Preferences {
         hideMode = defaults.string(forKey: Self.hideModeKey).flatMap { HideMode(rawValue: $0) } ?? .never
         let minutes = defaults.integer(forKey: Self.hideMinutesKey)
         hideMinutes = Self.hideMinutesChoices.contains(minutes) ? minutes : Self.defaultHideMinutes
+        hoverMode = defaults.string(forKey: Self.hoverModeKey).flatMap { HoverMode(rawValue: $0) } ?? .stay
         let fields = Set(
             (defaults.stringArray(forKey: Self.namePlateFieldsKey) ?? []).compactMap(NamePlate.Field.init(rawValue:)))
         // Without a saved part to show (none saved, or edited by hand), the plate shows all of them.

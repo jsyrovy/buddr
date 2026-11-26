@@ -55,6 +55,8 @@ The sheep in the menu bar opens a list of all agents, grouped by machine and wor
 - **Animation** – always, only for a while after a change (5 s to 1 min), or off: a still picture of the state.
 - **Hide** – never (the default), when all agents are idle, or unless one needs you, after 1 to 30 minutes of it. The
   sheep walks off the screen and comes back as soon as that changes; "Show Sheep" in the list calls it back sooner.
+- **On Hover** – the sheep stays (the default), fades while the pointer is over it, or fades and lets clicks through to
+  what is below. A click before it has faded still pets it; press ⌥ to keep it solid until the pointer leaves, then drag it.
 - **Name Plate** – on or off, and which parts it shows.
 - **Watch Remote Machines** – off reads this Mac only.
 - **Check for Updates Daily** – off by default; **Check Now** asks once. A newer release shows up in the list with a

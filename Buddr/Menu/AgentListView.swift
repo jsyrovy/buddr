@@ -47,6 +47,7 @@ struct AgentListView: View {
                 BackendSettings(preferences: preferences)
                 AnimationSettings(preferences: preferences)
                 HideSettings(preferences: preferences)
+                HoverSettings(preferences: preferences)
                 NamePlateSettings(preferences: preferences)
                 UpdateSettings(preferences: preferences, updates: updates)
                 HStack {
@@ -192,6 +193,34 @@ private struct HideSettings: View {
         case .never: "Never"
         case .whenIdle: "When Idle"
         case .unlessNeeded: "Unless Needed"
+        }
+    }
+}
+
+/// "On Hover: Stay / Fade / Fade & Click Through", and how to grab a buddy that lets clicks through (press ⌥ once).
+private struct HoverSettings: View {
+    @Bindable var preferences: Preferences
+
+    var body: some View {
+        HStack {
+            Picker("On Hover", selection: $preferences.hoverMode) {
+                ForEach(HoverMode.allCases, id: \.self) { mode in
+                    Text(Self.title(mode)).tag(mode)
+                }
+            }
+            .fixedSize()
+            if preferences.hoverMode == .fadeAndClickThrough {
+                Text("⌥ to grab")
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private static func title(_ mode: HoverMode) -> String {
+        switch mode {
+        case .stay: "Stay"
+        case .fade: "Fade"
+        case .fadeAndClickThrough: "Fade & Click Through"
         }
     }
 }

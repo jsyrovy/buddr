@@ -23,6 +23,12 @@ final class BuddyPanelController {
     private var label: NamePlate.Label?
     /// Whether the plate is hidden although it has a text, while the buddy runs away and back.
     private var isPlateSuppressed = false
+    /// Fades the buddy and its plate while the pointer is over it.
+    private let hover = BuddyHover()
+    /// Whether the buddy can be dragged and clicked at all (`setInteractive(_:)`).
+    private var isInteractive = true
+    /// Whether clicks go through the faded buddy to whatever is below.
+    private var letsClicksThrough = false
     private var screenObserver: NSObjectProtocol?
 
     init(animation: BuddyAnimationDriver, scale: Int = defaultScale) {
@@ -34,12 +40,25 @@ final class BuddyPanelController {
         // The content has a fixed size; don't let SwiftUI updates re-evaluate the window size on every frame.
         hostingView.sizingOptions = []
         panel.contentView = hostingView
+        panel.trackPointer(in: hostingView)
         plate = NamePlatePanel(scale: NamePlateLayout.plateScale(buddyScale: scale))
         panel.onDragEnd = { [weak self] in
             self?.dragEnded()
         }
         panel.onClick = { [weak self] in
             self?.onClick?()
+        }
+        panel.onMouseDown = { [hover] in
+            hover.touched()
+        }
+        panel.onPointerEntered = { [hover] in
+            hover.pointerEntered()
+        }
+        hover.area = { [weak self] in
+            self?.hoverArea ?? .zero
+        }
+        hover.onChange = { [weak self] opacity, letsClicksThrough in
+            self?.setOpacity(opacity, letsClicksThrough: letsClicksThrough)
         }
     }
 
@@ -137,9 +156,38 @@ final class BuddyPanelController {
         }
     }
 
-    /// Whether the buddy can be dragged and clicked; off while it escapes, so it can't be grabbed on the run.
+    /// Whether the buddy can be dragged and clicked; off while it escapes, so it can't be grabbed on the run. Off also
+    /// stops fading it under the pointer.
     func setInteractive(_ interactive: Bool) {
-        panel.ignoresMouseEvents = !interactive
+        isInteractive = interactive
+        hover.setEnabled(interactive)
+        updateIgnoresMouseEvents()
+    }
+
+    /// What the buddy does while the pointer is over it.
+    func setHoverMode(_ mode: HoverMode) {
+        hover.setMode(mode)
+    }
+
+    /// Where the pointer counts as over the buddy: the panel and the plate under it, so the text below the plate can be
+    /// read too.
+    private var hoverArea: NSRect {
+        showsPlate ? panel.frame.union(plate.frame) : panel.frame
+    }
+
+    private func setOpacity(_ opacity: Double, letsClicksThrough: Bool) {
+        panel.alphaValue = opacity
+        plate.alphaValue = opacity
+        self.letsClicksThrough = letsClicksThrough
+        updateIgnoresMouseEvents()
+    }
+
+    /// Set only when it changes, not on every frame of a fade.
+    private func updateIgnoresMouseEvents() {
+        let ignores = !isInteractive || letsClicksThrough
+        if panel.ignoresMouseEvents != ignores {
+            panel.ignoresMouseEvents = ignores
+        }
     }
 
     /// The screen for a panel at `frame`: the one showing most of it, or the nearest one.

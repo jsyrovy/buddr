@@ -57,6 +57,7 @@ Buddr/
               FullscreenMonitor (notifications, polling), EscapeRoute (pure) + BuddyEscape (runs off the screen and
               back), HideMode (pure) + BuddyHiding (hides the buddy after a while of calm), BuddyChoice + BuddyTurns
               (which buddy is on the screen, taking turns), Countdown (the restartable timer of both),
+              HoverMode + HoverFade (pure) + BuddyHover (fades the buddy under the pointer),
               NamePlatePanel (child panel) + NamePlateLayout (pure: plate scale, reserved room, placement)
   Sprite/     PixelSprite / SpriteFrame models, SpriteCanvas renderer, Buddy (a character's clips) + BuddyID (every
               buddy there is), BuddyCanvas (shared canvas), SheepSprites (all of the sheep's data: palette, grids,
@@ -142,9 +143,9 @@ CHANGELOG.md  one section per released version
   `BuddyPanel.clickTolerance` points (`onClick`); it pets the buddy (see below). After a drag (the button is released)
   the panel is moved back into the `visibleFrame` of its screen, so it can't be dragged out of sight. Menu bar: SwiftUI
   `MenuBarExtra` in `.window` style (a popover; the `.menu` style can't lay out columns or color the rows) with the
-  agent list, the settings ("Buddy" while there is more than one, "Animation" and "Hide" pop-ups, "Agents from" and
-  "Name Plate" checkboxes, "Watch Remote Machines", "Check for Updates Daily" with "Check Now") and "Quit Buddr". A segmented "Off | On Change | Always" control plus the duration doesn't fit the 360 pt
-  width. A separate Settings window is not worth it until there are more settings (an `LSUIElement` app has to activate
+  agent list, the settings ("Buddy" while there is more than one, "Animation", "Hide" and "On Hover" pop-ups,
+  "Agents from" and "Name Plate" checkboxes, "Watch Remote Machines", "Check for Updates Daily" with "Check Now") and
+  "Quit Buddr". A segmented "Off | On Change | Always" control plus the duration doesn't fit the 360 pt width. A separate Settings window is not worth it until there are more settings (an `LSUIElement` app has to activate
   itself to show one).
 - Agent list (`AgentListView`, grouping in `AgentOverview`): a summary ("1 blocked · 2 working"), then one section per
   source – "This Mac" (herdr with the session name when several local sessions run, then herdr-core, then Rex), then the
@@ -173,6 +174,7 @@ CHANGELOG.md  one section per released version
 - Fullscreen: while a fullscreen window covers the display with the buddy, the buddy runs off the screen and comes
   back when it is gone. Details in "Fullscreen escape" below.
 - Hiding: the buddy can leave the screen on its own after a while of calm. Details in "Hiding" below.
+- Hover: the buddy can fade while the pointer is over it, and let clicks through. Details in "Hover" below.
 - Name plate: while the buddy is `blocked` or `done`, a plate under it names the agent. Details in "Name plate" below.
 - Data sources: running local herdr sessions and all *enabled* saved herdr machines, both discovered on every poll
   (nothing hardcoded), herdr-core on this Mac with the machines added to it, and Rex's server on this Mac and those of
@@ -535,6 +537,37 @@ Set in the menu bar (`Preferences.hideMode`, key `hideMode`: `never` / `whenIdle
 - `BuddyEscape.setAway(_:for:)` keeps a set of reasons (`fullscreen`, `hiding`); the buddy is away while there is any.
 - Logs: category `hiding`.
 
+## Hover
+
+So the buddy doesn't stand in the way of text or buttons below it, without being dragged away and back. Set in the
+menu bar ("On Hover": `Preferences.hoverMode`, key `hoverMode`: `stay` / `fade` / `fadeAndClickThrough`, default
+`stay`); with click-through, "⌥ to grab" next to the pop-up.
+
+- `HoverFade` (pure, driven with the pointer, the ⌥ key, the mouse button and the time): the pointer coming over the
+  buddy fades it and its name plate linearly over 0.5 s to `fadedOpacity` (0.2); only once faded completely do clicks
+  go through (`fadeAndClickThrough`). The fade is visible on purpose: a click or drag during it (or on a faded buddy
+  that still takes clicks, `fade`) pets or drags it as usual, and it stays solid until the pointer leaves (`touch()`)
+  – the delay is what tells petting from clicking what is below. Pressing ⌥ over it does the same as a touch, so ⌥
+  needn't be held while dragging: a window dragged with ⌥ held shows the system's tiling zones, the buddy panel too.
+  The pointer gone, it stays faded (and lets clicks through) for 0.7 s, so passing over it again doesn't flicker,
+  then comes back over 0.2 s; the pointer coming back meanwhile fades it from where it is. The durations are tuned
+  on the running app, not settings.
+- `BuddyHover` plays it: a tracking area of the buddy panel (`BuddyPanel.trackPointer(in:)`, `.activeAlways`) reports
+  the pointer coming; a click, switching fading on and the buddy being back from an escape (the pointer may be over
+  it without an event) start it too. From then on it reads `NSEvent.mouseLocation` and `NSEvent.modifierFlags` itself
+  (no permission needed) – every 16 ms while the opacity changes, every 40 ms while a press of ⌥ would keep it solid
+  (a short tap must not slip between two reads), every 100 ms (30 ms tolerance) otherwise, and exactly at the end of
+  the return delay – since a panel that ignores mouse events gets no events at all. It stops
+  once the buddy is solid with the pointer away, so nothing runs while the pointer is elsewhere. The pointer counts as
+  over the buddy within the panel and, while shown, the plate; only the panel reports it coming, so a pointer that
+  comes to the plate alone (it ignores the mouse) doesn't fade the buddy. While the button pressed on the buddy is
+  held (a drag), the pointer counts as over it: a fast drag leaves `panel.frame` behind the pointer. ⌥ is read with
+  the pointer, so a ⌥-click within ~40 ms of pressing ⌥ may still go through a faded buddy, and a tap shorter than
+  that may be missed (a global key monitor would need a permission).
+- `BuddyPanelController` applies it: `alphaValue` of the panel and the plate, `ignoresMouseEvents` while the escape
+  makes the buddy non-interactive or it lets clicks through. A non-interactive buddy (escape, away) is reset to solid.
+  Hovering multiplies with `unknown`'s dimming.
+
 ## Name plate
 
 A dark plate with light pixel text under the buddy's feet, naming the agent the buddy reports.
@@ -673,6 +706,7 @@ tests are cheap and stable:
 - Placement math in `BuddyPanelController` (including the room reserved for the plate), `ScreenGeometry`,
   `EscapeRoute`, `NamePlateLayout`.
 - `HideMode` – which statuses are calm in each mode.
+- `HoverFade` – fading, click-through, touching, ⌥, the delayed return.
 - `Updates/` – `AppVersion` parsing and order, `LatestRelease` request and answers (through a fake transport; never
   ask the real GitHub in tests), `UpdateChecker` results and its daily loop (`ManualSleeper`, `ScriptedRelease`).
 - `FullscreenDetector` – window list parsing and the covering rules (notch, zoomed windows, other displays, layers);
@@ -697,7 +731,7 @@ Fine to leave uncovered:
   means starting the real panel, menu bar and herdr polling under tests, which defeats `TestHostApp` and makes tests
   depend on the machine. Keep these files pure wiring instead: logic that needs a test moves into a testable type.
 - `Window/` SwiftUI / AppKit glue – `BuddyView`, `BuddyPanel` event handling, `FullscreenMonitor` (notifications, window
-  server queries), `BuddyEscape` (moving the real panel in real time), `NamePlatePanel` and showing the plate in
+  server queries), `BuddyHover` (reads the real pointer), `BuddyEscape` (moving the real panel in real time), `NamePlatePanel` and showing the plate in
   `BuddyPanelController`. Check them by running the app.
 - `Menu/` – `AgentListView` (layout only; the logic is in `AgentOverview`). Check it with `ImageRenderer` or the app.
 - Defensive fallbacks that can only be reached by faking system calls, e.g. the `kill(pid, …)` fallback in

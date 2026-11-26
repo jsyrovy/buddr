@@ -95,6 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             hiding.setMode(preferences.hideMode, after: .seconds(preferences.hideMinutes * 60))
             turns.setChoice(preferences.buddyChoice, every: .seconds(preferences.buddyTurnMinutes * 60))
             panelController.setNamePlateFields(preferences.shownNamePlateFields)
+            panelController.setHoverMode(preferences.hoverMode)
             updates.setDaily(preferences.checksForUpdates)
         }
         applyPreferences()

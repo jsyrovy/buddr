@@ -209,6 +209,27 @@ struct PreferencesTests {
         #expect(preferences.hideMinutes == Preferences.defaultHideMinutes)
     }
 
+    @Test func staysUnderThePointerByDefault() {
+        #expect(Preferences(defaults: defaults).hoverMode == .stay)
+    }
+
+    @Test func hoverModeIsSavedAndReported() {
+        let preferences = Preferences(defaults: defaults)
+        var changes = 0
+        preferences.onChange = { changes += 1 }
+
+        preferences.hoverMode = .fadeAndClickThrough
+
+        #expect(changes == 1)
+        #expect(Preferences(defaults: defaults).hoverMode == .fadeAndClickThrough)
+    }
+
+    @Test func invalidSavedHoverModeFallsBackToTheDefault() {
+        defaults.set("vanish", forKey: "hoverMode")
+
+        #expect(Preferences(defaults: defaults).hoverMode == .stay)
+    }
+
     // MARK: Name plate
 
     @Test func showsTheWholeNamePlateByDefault() {
