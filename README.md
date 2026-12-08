@@ -33,7 +33,7 @@ With several agents, the most urgent state wins: blocked > done > working > idle
 While the sheep is blocked or done, a small plate under it names the agent that got there last –
 `machine · workspace · title`, the machine only for remote agents – with `+N` for the other agents in the same state.
 
-Click the sheep to pet it. Drag it anywhere; it stays on its screen and remembers the position. When a fullscreen app
+Click the sheep to pet it. Drag it anywhere; it stays on its screen and remembers its position on every display. When a fullscreen app
 covers its display, the sheep runs off the screen and comes back when the app is gone.
 
 <br clear="right">

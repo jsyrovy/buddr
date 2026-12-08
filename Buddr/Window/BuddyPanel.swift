@@ -8,8 +8,8 @@ final class BuddyPanel: FloatingPanel {
     /// How far the panel may move during a click, in points: a click with a slightly shaking hand moves it a little.
     static let clickTolerance: CGFloat = 2
 
-    /// Called once the mouse button is released after a drag, also after a click.
-    var onDragEnd: (() -> Void)?
+    /// Called once the mouse button is released after a drag, also after a click (`wasClick`).
+    var onDragEnd: ((_ wasClick: Bool) -> Void)?
     /// Called after `onDragEnd` when the panel has not moved (more than `clickTolerance`) between press and release.
     var onClick: (() -> Void)?
     /// Called when the mouse button is pressed on the buddy, before the drag starts.
@@ -49,7 +49,7 @@ final class BuddyPanel: FloatingPanel {
             }
             guard let self else { return }
             let wasClick = Self.isClick(dragStart: dragStart, dragEnd: frame.origin)
-            onDragEnd?()
+            onDragEnd?(wasClick)
             if wasClick {
                 onClick?()
             }

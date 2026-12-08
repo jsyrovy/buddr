@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 
 /// Owns the buddy panel: creates it with the SwiftUI content and places it on screen, where the user left it last
-/// time. Also owns the name plate under the buddy, a child window of the buddy panel; room for it is always kept
-/// below the panel.
+/// time on one of the connected displays (`PanelPositions`). Also owns the name plate under the buddy, a child window
+/// of the buddy panel; room for it is always kept below the panel.
 @MainActor
 final class BuddyPanelController {
     static let defaultScale = 6
@@ -30,9 +30,15 @@ final class BuddyPanelController {
     /// Whether clicks go through the faded buddy to whatever is below.
     private var letsClicksThrough = false
     private var screenObserver: NSObjectProtocol?
+    private let positionStore: PanelPositionStore
+    /// Where the user left the buddy on every display; loaded in `show()`.
+    private var positions = PanelPositions()
 
-    init(animation: BuddyAnimationDriver, scale: Int = defaultScale) {
+    init(
+        animation: BuddyAnimationDriver, scale: Int = defaultScale, positionStore: PanelPositionStore = .init()
+    ) {
         self.scale = scale
+        self.positionStore = positionStore
         // The size is set explicitly: `NSHostingView.fittingSize` is still zero here, and placing a zero-sized panel
         // in the corner pushed the real panel off screen.
         panel = BuddyPanel(contentRect: NSRect(origin: .zero, size: BuddyView.size(scale: scale)))
@@ -42,8 +48,8 @@ final class BuddyPanelController {
         panel.contentView = hostingView
         panel.trackPointer(in: hostingView)
         plate = NamePlatePanel(scale: NamePlateLayout.plateScale(buddyScale: scale))
-        panel.onDragEnd = { [weak self] in
-            self?.dragEnded()
+        panel.onDragEnd = { [weak self] wasClick in
+            self?.dragEnded(wasClick: wasClick)
         }
         panel.onClick = { [weak self] in
             self?.onClick?()
@@ -63,7 +69,10 @@ final class BuddyPanelController {
     }
 
     func show() {
-        moveToInitialPosition()
+        positions = positionStore.load(panelSize: panel.frame.size, screens: PanelPositionStore.screens)
+        if let origin = placedOrigin() {
+            panel.setFrameOrigin(origin)
+        }
         panel.orderFrontRegardless()
         updatePlate()
         screenObserver = NotificationCenter.default.addObserver(
@@ -218,25 +227,35 @@ final class BuddyPanelController {
     }
 
     /// Moves the panel back on screen after a drag, so it can't be dragged out of sight by accident, and remembers
-    /// the position for the next launch.
-    private func dragEnded() {
+    /// the position on its display, which becomes the preferred one. A click (petting) is no drag and saves nothing.
+    private func dragEnded(wasClick: Bool) {
         if let origin = onScreenOrigin(for: panel.frame) {
             setOrigin(origin)
         }
-        PanelPositionStore.save(panel.frame.origin)
+        guard !wasClick, let screen = screen(for: panel.frame), let display = PanelPositionStore.display(of: screen)
+        else {
+            return
+        }
+        positions = positions.recording(ScreenAnchor(frame: panel.frame, in: screen.visibleFrame), on: display)
+        positionStore.save(positions)
     }
 
-    /// The saved position, moved onto a screen (the screens may have changed since), or the default corner.
-    private func moveToInitialPosition() {
+    /// Where the buddy belongs on the connected screens (`PanelPositions.placement(on:)`), with room for the name
+    /// plate; without any saved position, the default corner of the primary screen. `nil` without screens.
+    private func placedOrigin() -> NSPoint? {
+        let screens = PanelPositionStore.screens
+        guard let primary = screens.first else { return nil }
         let size = panel.frame.size
-        let origin =
-            PanelPositionStore.load().flatMap { onScreenOrigin(for: NSRect(origin: $0, size: size)) }
-            ?? NSScreen.main.map {
-                Self.defaultOrigin(panelSize: size, visibleFrame: $0.visibleFrame, reservedBelow: reservedBelow)
-            }
-        if let origin {
-            panel.setFrameOrigin(origin)
+        let (visibleFrame, origin): (NSRect, NSPoint)
+        if let placement = positions.placement(on: screens.map(\.display)) {
+            visibleFrame = screens[placement.screen].visibleFrame
+            origin = placement.anchor.origin(size: size, in: visibleFrame)
+        } else {
+            visibleFrame = primary.visibleFrame
+            origin = Self.defaultOrigin(panelSize: size, visibleFrame: visibleFrame, reservedBelow: reservedBelow)
         }
+        return Self.onScreenOrigin(
+            of: NSRect(origin: origin, size: size), in: visibleFrame, reservedBelow: reservedBelow)
     }
 
     /// Bottom-right corner of the visible screen area (above the Dock), `margin` away from the edges, with

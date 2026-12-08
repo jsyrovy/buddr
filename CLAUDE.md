@@ -56,7 +56,8 @@ Buddr/
   App/        @main entry (BuddrMain → BuddrApp with MenuBarExtra, or an empty app under tests), AppDelegate
               wiring, Preferences (menu bar settings in UserDefaults), RuntimeEnvironment
   Window/     FloatingPanel (shared NSPanel setup), BuddyPanel, BuddyPanelController (creation, placement, the name
-              plate window), PanelPositionStore (last position in UserDefaults), BuddyView (root SwiftUI view),
+              plate window), ScreenAnchor + PanelPositions (pure: the position on every display) +
+              PanelPositionStore (in UserDefaults, display UUIDs), BuddyView (root SwiftUI view),
               ScreenGeometry (screen choice, clamping), FullscreenDetector + FullscreenDebounce (pure) +
               FullscreenMonitor (notifications, polling), EscapeRoute (pure) + BuddyEscape (runs off the screen and
               back), HideMode (pure) + BuddyHiding (hides the buddy after a while of calm), BuddyChoice + BuddyTurns
@@ -170,9 +171,20 @@ CHANGELOG.md  one section per released version
   every enabled poller that sleeps between polls polls right away (`SourcePoller.refresh()` replaces the sleeping loop
   with a new one, which starts with a poll); one whose poll runs is left alone, so repeated openings never stack up
   `--machine` calls. No "updated … ago" label for now (the user didn't like a ticking age).
-- Position: the origin after every drag is saved in `UserDefaults` (`panelOrigin`, `PanelPositionStore`). At launch
-  the panel goes there, moved into the `visibleFrame` of its screen or the nearest one (displays may have changed);
-  without a saved position it starts in the bottom-right corner of `NSScreen.main`. Escape moves are not saved.
+- Position: the buddy remembers where it was dragged on every display (`PanelPositions`, at most 10 displays, the
+  most recent drag first), saved in `UserDefaults` as JSON (`panelPositions`, `PanelPositionStore`). A display is
+  named by its UUID (`CGDisplayCreateUUIDFromDisplayID`; its `CGDirectDisplayID` may change when it is connected
+  again; a display without one is not remembered); two identical displays without a serial number may be taken for
+  one. After every drag the position is anchored to the nearest corner of the display's `visibleFrame`
+  (`ScreenAnchor`: the corner and the distances of the panel's edges from it), so it survives a change of the
+  resolution or the Dock, and that display becomes the preferred one. At launch (`placedOrigin()`) the buddy goes to
+  the most recently used display that is connected – the preferred one when it is – at its anchor; with none of them
+  connected, the preferred display's anchor is used on the primary screen (the first of `NSScreen.screens`, with
+  the menu bar); without any saved position, the bottom-right corner of the primary screen. So the buddy comes back to
+  a display that was disconnected and connected again, unless it was dragged meanwhile. Only drags are saved, not
+  clicks (petting), escapes, hiding or other moves. The single origin saved by older versions (`panelOrigin`) is
+  taken over once as the anchor on the screen showing it and removed (a downgrade then starts in the default corner);
+  it is kept for the next launch while no screen with a UUID can take it.
   Room for the name plate is always kept below the panel (`NamePlateLayout.reservedHeight`): clamping
   (`BuddyPanelController.onScreenOrigin`) and the default corner use the panel frame extended by it, so the buddy
   doesn't jump up when a plate appears. A saved position that is too low moves up at the next launch or drag.
@@ -710,7 +722,8 @@ tests are cheap and stable:
   `BuddyID`), `SheepSprites` frame composition, `PixelSprite`, `SpriteFrame`, the `PixelFont` glyphs, marks and
   truncation, the `NamePlateSprite` sprite.
 - Placement math in `BuddyPanelController` (including the room reserved for the plate), `ScreenGeometry`,
-  `EscapeRoute`, `NamePlateLayout`.
+  `EscapeRoute`, `NamePlateLayout`; `ScreenAnchor` and `PanelPositions` – corners, the choice of the display, the
+  limit, the migration of the old origin.
 - `HideMode` – which statuses are calm in each mode.
 - `HoverFade` – fading, click-through, touching, ⌥, the delayed return.
 - `Updates/` – `AppVersion` parsing and order, `LatestRelease` request and answers (through a fake transport; never
