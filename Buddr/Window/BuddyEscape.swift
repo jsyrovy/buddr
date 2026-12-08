@@ -35,6 +35,16 @@ final class BuddyEscape {
         return NSRect(origin: home, size: panel.frame.size)
     }
 
+    /// Gives the buddy a new home (the displays have changed): while it is away or on the way, it comes back there;
+    /// otherwise the panel jumps there at once.
+    func moveHome(to origin: CGPoint) {
+        if home != nil {
+            home = origin
+        } else {
+            panel.setOrigin(origin)
+        }
+    }
+
     enum Reason: Hashable {
         case fullscreen
         case hiding
@@ -106,11 +116,6 @@ final class BuddyEscape {
             panel.setInteractive(true)
             return
         }
-        let frame = panel.frame
-        guard let screen = panel.screen(for: frame) else {
-            hide()
-            return
-        }
         // Hiding or making room for another buddy is no hurry: the buddy yawns and wanders off. A fullscreen window
         // startles it.
         let wandersOff = !reasons.contains(where: \.startles)
@@ -124,6 +129,12 @@ final class BuddyEscape {
             }
         } else {
             await animation.play(animation.buddy.escape[.startle])
+        }
+        // Read only now: the panel may have moved home on other displays (`moveHome(to:)`) during the clip.
+        let frame = panel.frame
+        guard let screen = panel.screen(for: frame) else {
+            hide()
+            return
         }
         // The plate stays home: it would be cut off at the screen edge, and it comes back after the buddy.
         panel.setNamePlateSuppressed(true)
@@ -150,6 +161,10 @@ final class BuddyEscape {
     private func comeBack() async {
         let homeFrame = homeFrame
         defer {
+            // The displays changed on the way: the buddy jumps to its new home.
+            if let home, home != homeFrame.origin {
+                panel.setOrigin(home)
+            }
             home = nil
             panel.setInteractive(true)
             panel.setNamePlateSuppressed(false)

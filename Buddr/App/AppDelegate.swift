@@ -40,6 +40,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let escape = BuddyEscape(panel: panelController, animation: animation)
         self.escape = escape
 
+        panelController.onScreensChanged = { escape.moveHome(to: $0) }
+
         let fullscreenMonitor = FullscreenMonitor(buddyFrame: { escape.homeFrame }) { fullscreen in
             escape.setAway(fullscreen, for: .fullscreen)
         }

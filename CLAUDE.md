@@ -185,6 +185,11 @@ CHANGELOG.md  one section per released version
   clicks (petting), escapes, hiding or other moves. The single origin saved by older versions (`panelOrigin`) is
   taken over once as the anchor on the screen showing it and removed (a downgrade then starts in the default corner);
   it is kept for the next launch while no screen with a UUID can take it.
+  When the displays change while Buddr runs (`didChangeScreenParametersNotification`), the buddy moves by the same
+  rule once they have stayed unchanged for 1 s (`BuddyPanelController.screenChangeDelay`, `onScreensChanged`: the
+  notification comes several times after connecting a display or waking up, and a display may vanish for a moment).
+  It jumps there (`BuddyEscape.moveHome(to:)`); while it is away or on the way, only its home changes, and it comes
+  back there. While the buddy is held (a drag), the move waits for its release.
   Room for the name plate is always kept below the panel (`NamePlateLayout.reservedHeight`): clamping
   (`BuddyPanelController.onScreenOrigin`) and the default corner use the panel frame extended by it, so the buddy
   doesn't jump up when a plate appears. A saved position that is too low moves up at the next launch or drag.
@@ -527,6 +532,9 @@ Escape (`BuddyEscape`, `EscapeRoute`, `Buddy.escape`):
   points) to keep the pixel-art look.
 - Each way plays to its end; if fullscreen ends before the clip does, the buddy doesn't leave at all. The panel
   ignores the mouse during the escape. If the home screen is gone, the buddy returns to the nearest one.
+- The home can change during the escape when the displays change (`moveHome(to:)`): the buddy comes back to the new
+  one; if it changes while the buddy runs back, the panel jumps there on arrival. The panel's frame is read after the
+  startle or yawn, so a jump during them is where the run starts.
 - The buddy faces left; running right uses mirrored frames (`SpriteFrame.mirrored(canvasWidth:)`). Escape clips are
   played as scripts by `BuddyAnimationDriver` (`play` once, `loop`, `endScript`), outside the state machine, which
   keeps its target status and continues where it stopped.
@@ -570,9 +578,10 @@ menu bar ("On Hover": `Preferences.hoverMode`, key `hoverMode`: `stay` / `fade` 
   then comes back over 0.2 s; the pointer coming back meanwhile fades it from where it is. The durations are tuned
   on the running app, not settings.
 - `BuddyHover` plays it: a tracking area of the buddy panel (`BuddyPanel.trackPointer(in:)`, `.activeAlways`) reports
-  the pointer coming; a click, switching fading on and the buddy being back from an escape (the pointer may be over
-  it without an event) start it too. From then on it reads `NSEvent.mouseLocation` and `NSEvent.modifierFlags` itself
-  (no permission needed) – every 16 ms while the opacity changes, every 40 ms while a press of ⌥ would keep it solid
+  the pointer coming; a click, switching fading on, the buddy being back from an escape and its jump after a change of
+  the displays (the pointer may be over it without an event) start it too. From then on it reads
+  `NSEvent.mouseLocation` and `NSEvent.modifierFlags` itself (no permission needed) – every 16 ms while the opacity
+  changes, every 40 ms while a press of ⌥ would keep it solid
   (a short tap must not slip between two reads), every 100 ms (30 ms tolerance) otherwise, and exactly at the end of
   the return delay – since a panel that ignores mouse events gets no events at all. It stops
   once the buddy is solid with the pointer away, so nothing runs while the pointer is elsewhere. The pointer counts as

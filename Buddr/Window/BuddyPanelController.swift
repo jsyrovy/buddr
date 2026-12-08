@@ -9,11 +9,16 @@ final class BuddyPanelController {
     static let defaultScale = 6
     /// Distance of the panel from the screen edges in its default position.
     private static let margin: CGFloat = 24
+    /// How long the displays have to stay unchanged before `onScreensChanged` is called: the notification comes
+    /// several times after connecting a display or waking up, and a display may be gone for a moment.
+    private static let screenChangeDelay: Duration = .seconds(1)
 
     /// Points per sprite pixel.
     let scale: Int
     /// Called when the buddy is clicked rather than dragged.
     var onClick: (() -> Void)?
+    /// Called once the displays have changed and settled, with the buddy's place on them (`placedOrigin()`).
+    var onScreensChanged: ((NSPoint) -> Void)?
     private let panel: BuddyPanel
     private let plate: NamePlatePanel
     /// The agent the name plate names, and which of its parts are shown.
@@ -30,6 +35,9 @@ final class BuddyPanelController {
     /// Whether clicks go through the faded buddy to whatever is below.
     private var letsClicksThrough = false
     private var screenObserver: NSObjectProtocol?
+    private let screensSettled = Countdown()
+    /// Whether the mouse button pressed on the buddy is held; the buddy is not moved away under the pointer then.
+    private var isDragging = false
     private let positionStore: PanelPositionStore
     /// Where the user left the buddy on every display; loaded in `show()`.
     private var positions = PanelPositions()
@@ -54,7 +62,8 @@ final class BuddyPanelController {
         panel.onClick = { [weak self] in
             self?.onClick?()
         }
-        panel.onMouseDown = { [hover] in
+        panel.onMouseDown = { [weak self, hover] in
+            self?.isDragging = true
             hover.touched()
         }
         panel.onPointerEntered = { [hover] in
@@ -79,9 +88,29 @@ final class BuddyPanelController {
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.layoutPlate()
+                self?.screensChanged()
             }
         }
+    }
+
+    private func screensChanged() {
+        layoutPlate()
+        screensSettled.start(after: Self.screenChangeDelay) { [weak self] in
+            self?.placeOnScreens()
+        }
+    }
+
+    /// Reports the buddy's place on the settled displays (`onScreensChanged`); while the buddy is held, only once it is
+    /// released, so it doesn't jump away under the pointer.
+    private func placeOnScreens() {
+        guard !isDragging else {
+            screensChanged()
+            return
+        }
+        guard let origin = placedOrigin() else { return }
+        onScreensChanged?(origin)
+        // The buddy may have jumped under the pointer, which reports nothing then.
+        hover.pointerEntered()
     }
 
     /// Hides the panel (for example while a fullscreen window covers its display) or shows it again in place.
@@ -229,6 +258,7 @@ final class BuddyPanelController {
     /// Moves the panel back on screen after a drag, so it can't be dragged out of sight by accident, and remembers
     /// the position on its display, which becomes the preferred one. A click (petting) is no drag and saves nothing.
     private func dragEnded(wasClick: Bool) {
+        isDragging = false
         if let origin = onScreenOrigin(for: panel.frame) {
             setOrigin(origin)
         }
