@@ -503,7 +503,10 @@ Detection (`FullscreenDetector`, `FullscreenDebounce`, `FullscreenMonitor`):
   no desktop elements) is used instead: the display counts as fullscreen when a visible window of another app in
   layer 0 covers it completely. Owner, layer, bounds and alpha need no Screen Recording permission (titles would).
   This also catches borderless "fake fullscreen" windows (games, video); a zoomed window doesn't count, it leaves
-  the menu bar (and the Dock, if shown) uncovered. Private CGS Space APIs were rejected.
+  the menu bar (and the Dock, if shown) uncovered. Nor does a window that sticks out of the display: when a larger
+  display is disconnected, its zoomed windows are moved over at their size and cover the remaining one for a few
+  seconds until their apps shrink them (seen with PyCharm: 2560×1410 on a 1512×982 display), which made the buddy run
+  off. Private CGS Space APIs were rejected.
 - Window bounds are in global display coordinates (top-left origin, y down, same as `CGDisplayBounds`); screen frames
   are AppKit coordinates. The display is chosen by the AppKit frame, the windows are compared with its CG bounds.
 - Notched displays: fullscreen windows start below the menu bar, which is 33 points tall while the top safe area

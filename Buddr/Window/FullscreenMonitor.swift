@@ -60,9 +60,9 @@ final class FullscreenMonitor {
     }
 
     private func check() {
-        let window = fullscreenWindow()
+        let covered = fullscreenWindow()
         confirmTask?.cancel()
-        switch debounce.observe(window != nil, at: .now) {
+        switch debounce.observe(covered != nil, at: .now) {
         case .unchanged:
             break
         case .confirm(let delay):
@@ -72,10 +72,14 @@ final class FullscreenMonitor {
                 self?.check()
             }
         case .changed(let isFullscreen):
-            if let window {
+            if let (window, display) = covered {
+                // The bounds tell a real fullscreen window from one that covers the display only by being larger.
                 Self.logger.notice(
-                    "fullscreen on: \(window.ownerName, privacy: .public) (pid \(window.ownerPID)), layer \(window.layer)"
-                )
+                    """
+                    fullscreen on: \(window.ownerName, privacy: .public) (pid \(window.ownerPID)), \
+                    layer \(window.layer), window \(String(describing: window.bounds), privacy: .public), \
+                    display \(String(describing: display.bounds), privacy: .public), top inset \(display.topInset)
+                    """)
             } else {
                 Self.logger.notice("fullscreen off")
             }
@@ -83,7 +87,8 @@ final class FullscreenMonitor {
         }
     }
 
-    private func fullscreenWindow() -> WindowInfo? {
+    /// The window that covers the display with the buddy, and that display.
+    private func fullscreenWindow() -> (window: WindowInfo, display: DisplayInfo)? {
         let displays = NSScreen.screens.compactMap(Self.displayInfo)
         guard let display = FullscreenDetector.display(containing: buddyFrame(), in: displays) else { return nil }
         let list =
@@ -91,7 +96,8 @@ final class FullscreenMonitor {
             as? [[String: Any]] ?? []
         return FullscreenDetector.fullscreenWindow(
             in: FullscreenDetector.windows(from: list), display: display,
-            excludingPID: ProcessInfo.processInfo.processIdentifier)
+            excludingPID: ProcessInfo.processInfo.processIdentifier
+        ).map { ($0, display) }
     }
 
     private static func displayInfo(_ screen: NSScreen) -> DisplayInfo? {

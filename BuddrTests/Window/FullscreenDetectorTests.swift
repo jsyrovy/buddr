@@ -81,6 +81,14 @@ struct FullscreenDetectorTests {
         #expect(Self.fullscreenWindow([zoomed], on: Self.external) == nil)
     }
 
+    @Test func windowLargerThanTheDisplayDoesNotCount() {
+        // Measured: a zoomed PyCharm window from a disconnected 2560×1440 display, moved onto the built-in one.
+        let movedOver = Self.window(CGRect(x: 0, y: 30, width: 2560, height: 1410))
+        #expect(Self.fullscreenWindow([movedOver], on: Self.builtIn) == nil)
+        let overhanging = Self.window(Self.external.bounds.insetBy(dx: -1, dy: 0))
+        #expect(Self.fullscreenWindow([overhanging], on: Self.external) == nil)
+    }
+
     @Test func fullscreenWindowOnAnotherDisplayDoesNotCount() {
         #expect(Self.fullscreenWindow([Self.window(Self.external.bounds)], on: Self.builtIn) == nil)
     }

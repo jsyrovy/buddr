@@ -56,7 +56,9 @@ enum FullscreenDetector {
     /// The window that makes the display count as fullscreen: a visible window of another app in the normal window
     /// layer that covers the whole display. Windows in other layers (the Dock, system overlays) don't count. On a
     /// notched display the band with the camera housing and the menu bar may stay uncovered. A zoomed window doesn't
-    /// count: it leaves the menu bar uncovered on a display without a notch, and the Dock on a notched one.
+    /// count: it leaves the menu bar uncovered on a display without a notch, and the Dock on a notched one. Neither
+    /// does a window larger than the display: a fullscreen window lies within it, while a window moved over from a
+    /// larger display that was disconnected covers it for a few seconds until its app shrinks it.
     static func fullscreenWindow(
         in windows: [WindowInfo], display: DisplayInfo, excludingPID ownPID: pid_t
     ) -> WindowInfo? {
@@ -66,7 +68,7 @@ enum FullscreenDetector {
         required.size.height -= uncoveredTop
         return windows.first { window in
             window.ownerPID != ownPID && window.layer == normalWindowLayer && window.alpha > 0
-                && window.bounds.contains(required)
+                && window.bounds.contains(required) && display.bounds.contains(window.bounds)
         }
     }
 }
