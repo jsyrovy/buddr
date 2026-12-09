@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4 – 2026-12-09
+
+- "On Hover" in the menu bar: the buddy can fade while the pointer is over it, and let clicks through to what is
+  below once faded. Hold ⌥ to grab it.
+- The buddy remembers its position on every display and goes back there when displays are connected or
+  disconnected.
+- "Check for Updates Daily" (off by default) and "Check Now" tell when a new version is out, with the `brew upgrade`
+  command when Buddr was installed with Homebrew. Nothing is downloaded or installed.
+- The menu bar list shows the version with its commit.
+- Fixed: the buddy ran off the screen when windows of a disconnected display were moved over to the remaining one.
+
 ## 0.3 – 2026-11-19
 
 - Agents in [Rex](https://www.superlogical.com/rex), as a third backend next to herdr and herdr-core: on this Mac and
